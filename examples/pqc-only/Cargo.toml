@@ -1,0 +1,8 @@
+[package]
+name = "aegis-pq-demo-pqc-only"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ml-kem = "0.3.4"
+ml-dsa = "0.1"
