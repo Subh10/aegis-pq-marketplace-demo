@@ -1,0 +1,99 @@
+name: AEGIS-PQ Marketplace integration
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  released-action-integration:
+    name: Published v0.1.0 integration scenarios
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out demo fixtures
+        uses: actions/checkout@v4
+
+      - name: Scan PQC-only Rust manifest
+        id: pqc
+        uses: Subh10/Subh10-aegis-pq@v0.1.0
+        with:
+          path: examples/pqc-only
+
+      - name: Assert PQC-only report
+        env:
+          REPORT: ${{ steps.pqc.outputs.report }}
+          PQC: ${{ steps.pqc.outputs.pqc-count }}
+          CLASSICAL: ${{ steps.pqc.outputs.classical-count }}
+        run: |
+          test "$PQC" = "2"
+          test "$CLASSICAL" = "0"
+          python3 -c 'import json,os; d=json.load(open(os.environ["REPORT"])); assert d["counts"] == {"post_quantum": 2, "selected_classical_public_key": 0}'
+
+      - name: Scan classical-only Rust manifest
+        id: classical
+        uses: Subh10/Subh10-aegis-pq@v0.1.0
+        with:
+          path: examples/classical-only
+
+      - name: Assert classical-only report
+        env:
+          REPORT: ${{ steps.classical.outputs.report }}
+          PQC: ${{ steps.classical.outputs.pqc-count }}
+          CLASSICAL: ${{ steps.classical.outputs.classical-count }}
+        run: |
+          test "$PQC" = "0"
+          test "$CLASSICAL" = "2"
+          python3 -c 'import json,os; d=json.load(open(os.environ["REPORT"])); assert d["counts"] == {"post_quantum": 0, "selected_classical_public_key": 2}'
+
+      - name: Scan mixed Rust manifest
+        id: mixed
+        uses: Subh10/Subh10-aegis-pq@v0.1.0
+        with:
+          path: examples/mixed
+
+      - name: Assert mixed report
+        env:
+          REPORT: ${{ steps.mixed.outputs.report }}
+          PQC: ${{ steps.mixed.outputs.pqc-count }}
+          CLASSICAL: ${{ steps.mixed.outputs.classical-count }}
+        run: |
+          test "$PQC" = "1"
+          test "$CLASSICAL" = "2"
+          python3 -c 'import json,os; d=json.load(open(os.environ["REPORT"])); assert d["counts"] == {"post_quantum": 1, "selected_classical_public_key": 2}'
+
+      - name: PQC-only policy gate succeeds
+        uses: Subh10/Subh10-aegis-pq@v0.1.0
+        with:
+          path: examples/pqc-only
+          fail-on-classical: true
+
+      - name: Classical policy gate is expected to fail
+        id: classical-policy
+        continue-on-error: true
+        uses: Subh10/Subh10-aegis-pq@v0.1.0
+        with:
+          path: examples/classical-only
+          fail-on-classical: true
+
+      - name: Assert classical policy failure
+        if: always()
+        env:
+          OUTCOME: ${{ steps.classical-policy.outcome }}
+        run: test "$OUTCOME" = "failure"
+
+      - name: Mixed policy gate is expected to fail
+        id: mixed-policy
+        continue-on-error: true
+        uses: Subh10/Subh10-aegis-pq@v0.1.0
+        with:
+          path: examples/mixed
+          fail-on-classical: true
+
+      - name: Assert mixed policy failure
+        if: always()
+        env:
+          OUTCOME: ${{ steps.mixed-policy.outcome }}
+        run: test "$OUTCOME" = "failure"
