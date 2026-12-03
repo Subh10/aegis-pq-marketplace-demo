@@ -1,0 +1,8 @@
+[package]
+name = "aegis-pq-demo-classical-only"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rsa = "0.9"
+ed25519-dalek = "2"
